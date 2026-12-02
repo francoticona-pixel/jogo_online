@@ -165,6 +165,8 @@
     item.userData.lastX=item.position.x;item.userData.lastZ=item.position.z;
     return item;
   }
+  const aimRaycaster=new THREE.Raycaster(),aimPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0),aimHit=new THREE.Vector3();
+  window.__duel3dAim=(pixelX,pixelY)=>{const view=!document.getElementById("adventurePanel").classList.contains("hidden")?solo:multi;const rect=view.canvas.getBoundingClientRect();if(!rect.width||!rect.height)return null;const ndc=new THREE.Vector2((pixelX/ view.source.width)*2-1,-(pixelY/view.source.height)*2+1);aimRaycaster.setFromCamera(ndc,view.camera);if(!aimRaycaster.ray.intersectPlane(aimPlane,aimHit))return null;return {x:aimHit.x*10+(view===multi?1000:500),y:aimHit.z*10+(view===multi?650:310)};};
   function resize(view){
     const r=view.source.getBoundingClientRect(),w=Math.max(1,Math.round(r.width)),h=Math.max(1,Math.round(r.height));
     if(w!==view.lastW||h!==view.lastH){view.lastW=w;view.lastH=h;view.renderer.setSize(w,h,false);view.camera.aspect=w/h;view.camera.updateProjectionMatrix();view.canvas.style.width="100%";view.canvas.style.height="100%";}
