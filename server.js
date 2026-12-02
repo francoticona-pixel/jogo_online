@@ -68,6 +68,7 @@ function roomState(room) {
       x: p.x,
       y: p.y,
       angle: p.angle,
+      heading: p.heading ?? p.angle,
       hp: p.hp,
       lives: p.lives,
       score: p.score,
@@ -126,6 +127,7 @@ function resetPlayer(p, index, resetLives = false, room = null) {
   p.x = point.x;
   p.y = point.y;
   p.angle = index < 5 ? Math.PI / 2 : -Math.PI / 2;
+  p.heading = p.angle;
   p.hp = 100;
   if (resetLives) p.lives = 3;
   p.eliminated = false;
@@ -391,6 +393,7 @@ io.on("connection", socket => {
       x: point.x,
       y: point.y,
       angle: 0,
+      heading: 0,
       hp: 100,
       lives: 3,
       score: 0,
@@ -496,11 +499,15 @@ setInterval(() => {
       if (room.timeStop && room.timeStop.owner !== p.id) continue;
       if (p.stunnedUntil > now) continue;
 
-      const dx = (p.input.right ? 1 : 0) - (p.input.left ? 1 : 0);
-      const dy = (p.input.down ? 1 : 0) - (p.input.up ? 1 : 0);
-      const length = Math.hypot(dx, dy) || 1;
-      const speed = p.power === "speed" ? 9.0 : 7.2;
-      movePlayer(p, dx / length * speed, dy / length * speed, p.phaseUntil > now);
+      // Tank-style controls: A/D steer the hull, W/S drive forward and reverse.
+      const steering = (p.input.right ? 1 : 0) - (p.input.left ? 1 : 0);
+      const drive = (p.input.up ? 1 : 0) - (p.input.down ? 1 : 0);
+      const turnRate = 0.062;
+      if (steering && drive) p.heading = (p.heading || 0) + steering * turnRate * (drive < 0 ? -1 : 1);
+      else if (steering) p.heading = (p.heading || 0) + steering * turnRate;
+      const speed = p.power === "speed" ? 8.2 : 6.4;
+      const direction = drive < 0 ? -0.62 : 1;
+      movePlayer(p, Math.cos(p.heading || 0) * drive * speed * direction, Math.sin(p.heading || 0) * drive * speed * direction, p.phaseUntil > now);
 
       let fireDelay = 275;
       if (p.power === "rapid") fireDelay = 125;
