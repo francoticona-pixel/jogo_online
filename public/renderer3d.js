@@ -198,7 +198,7 @@
       view.camera.position.set(ax-Math.cos(playerHeading)*24,23,az-Math.sin(playerHeading)*24);
       view.camera.lookAt(ax+Math.cos(playerHeading)*3,0,az+Math.sin(playerHeading)*3);
       view.objects.forEach((o,k)=>{if(String(k).startsWith("enemy")&&!s.enemies.some(e=>"enemy"+e.id===k&&e.hp>0)) {view.group.remove(o);view.objects.delete(k);}});
-      if(s.player){syncTank(view,"hero",s.player.x,s.player.y,s.player.angle,0xc5e36b,"",s.player.hp);}
+      if(s.player){syncTank(view,"hero",s.player.x,s.player.y,s.player.angle,0xc5e36b,"",s.player.hp,s.player.heading??s.player.angle);}
       s.enemies.filter(e=>e.hp>0).forEach(e=>{const o=syncTank(view,"enemy"+e.id,e.x,e.y,Math.atan2(s.player.y-e.y,s.player.x-e.x),e.boss?0xb83243:0xd16b58,"",e.hp);o.scale.setScalar(e.boss?1.35:1);});
       const shotIds=new Set();
       (s.shots||[]).forEach((b,i)=>{const id="advshot"+i;shotIds.add(id);let o=view.objects.get(id);if(!o){o=new THREE.Mesh(new THREE.SphereGeometry(.16,10,8),new THREE.MeshBasicMaterial({color:0xffdf86}));view.group.add(o);view.objects.set(id,o);}o.position.set((b.x-500)/10,.5,(b.y-310)/10);});
@@ -220,7 +220,6 @@
     const cloneIds=new Set((s.clones||[]).map(c=>"clone"+c.id));
     view.objects.forEach((o,id)=>{if(!liveIds.has(id)&&!String(id).startsWith("crate")&&!cloneIds.has(id)){view.group.remove(o);view.objects.delete(id);}});
     (s.clones||[]).forEach((c,i)=>{const id="clone"+c.id;let o=view.objects.get(id);if(!o){o=tank(0x9e83e8);view.group.add(o);view.objects.set(id,o);}o.position.set((c.x-1000)/10,0,(c.y-650)/10);o.rotation.y=-c.angle;});
-    (s.clones||[]).forEach(c=>{const id="clone"+c.id;let o=view.objects.get(id);if(!o){o=tank(0x9e83e8);view.group.add(o);view.objects.set(id,o);}o.position.set((c.x-1000)/10,0,(c.y-650)/10);o.rotation.y=-c.angle;});
     (s.crates||[]).forEach(c=>{
       const id="crate"+c.id;let o=view.objects.get(id);
       if(!o){
