@@ -90,12 +90,6 @@
     box(scene,0,1.45,halfH,worldW/10,2.9,.8,perimeterMat);
     box(scene,-halfW,1.45,0,.8,2.9,worldH/10,perimeterMat);
     box(scene,halfW,1.45,0,.8,2.9,worldH/10,perimeterMat);
-    const perimeterMat=mat(t.wall,.72,.16);
-    const halfW=worldW/20,halfH=worldH/20;
-    box(scene,0,1.45,-halfH,worldW/10,2.9,.8,perimeterMat);
-    box(scene,0,1.45,halfH,worldW/10,2.9,.8,perimeterMat);
-    box(scene,-halfW,1.45,0,.8,2.9,worldH/10,perimeterMat);
-    box(scene,halfW,1.45,0,.8,2.9,worldH/10,perimeterMat);
     walls.forEach((w,i)=>{
       const x=(w.x+w.w/2-worldW/2)/10,z=(w.y+w.h/2-worldH/2)/10;
       const width=w.w/10,depth=w.h/10,height=themeName==="forest"||themeName==="jungle"?2.9:2.1;
