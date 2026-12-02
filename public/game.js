@@ -499,6 +499,7 @@ socket.on("roomInfo", info => {
 });
 socket.on("state", s => {
   state = s;
+  window.__duelState = state; window.__duelTheme = selectedTheme; window.__duelMyId = myId; window.__duelWalls = walls;
   if(s.theme && s.theme!==selectedTheme){selectedTheme=s.theme;$("mapSelect").value=selectedTheme;buildMap();}
   $("gameStatus").textContent = s.status === "playing" ? s.players.filter(p => p.connected).length + " OPERADORES EM COMBATE" : s.status === "finished" ? "PARTIDA ENCERRADA" : "AGUARDANDO INÍCIO";
   const me = s.players.find(p => p.id === myId);
