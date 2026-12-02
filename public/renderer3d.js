@@ -126,7 +126,8 @@
     if(advMode){
       const s=window.__adventureState;if(!s){view.renderer.render(view.scene,view.camera);return;}
       if(view.theme!=="forest")buildWorld(view,"forest",1000,620,[]);
-      view.camera.position.set(0,34,40);view.camera.lookAt(0,0,0);
+      const ax=s.player?(s.player.x-500)/10:0,az=s.player?(s.player.y-310)/10:0;
+      view.camera.position.set(ax,34,az+40);view.camera.lookAt(ax,0,az);
       view.objects.forEach((o,k)=>{if(String(k).startsWith("enemy")&&!s.enemies.some(e=>"enemy"+e.id===k&&e.hp>0)) {view.group.remove(o);view.objects.delete(k);}});
       if(s.player){syncTank(view,"hero",s.player.x,s.player.y,s.player.angle,0xc5e36b,"",s.player.hp);}
       s.enemies.filter(e=>e.hp>0).forEach((e,i)=>{const o=syncTank(view,"enemy"+i,e.x,e.y,Math.atan2(s.player.y-e.y,s.player.x-e.x),e.boss?0xb83243:0xd16b58,"",e.hp);o.scale.setScalar(e.boss?1.35:1);});
