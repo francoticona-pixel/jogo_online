@@ -83,3 +83,10 @@ button.adventure-entry{border-color:#9bd8d9;color:#b7eeee}
 .lives-count,.room-lobby,.adventure-hud>div{background:linear-gradient(145deg,#20333c,#15232c);border-color:#4c6974}
 .match-result{border-color:#b5df85;box-shadow:0 0 45px rgba(166,224,130,.15)}
 @media(min-width:900px){.shell:has(.game-panel:not(.hidden)){max-width:1680px}}
+
+/* 3D battlefield canvas layered over the legacy simulation/input canvas */
+.arena-wrap,.adventure-arena-wrap{position:relative;isolation:isolate;min-height:300px;background:#101820}
+#arena.legacy-2d,#adventureCanvas.legacy-2d{position:relative;z-index:0;opacity:0;pointer-events:auto}
+.three-arena{position:absolute;inset:0;z-index:1;width:100%;height:100%;display:block;pointer-events:none}
+.arena-wrap:fullscreen .three-arena{width:100%;height:100%}
+.adventure-arena-wrap .three-arena{width:100%;height:100%}
