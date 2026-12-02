@@ -186,6 +186,9 @@
       view.objects.forEach((o,k)=>{if(String(k).startsWith("enemy")&&!s.enemies.some(e=>"enemy"+e.id===k&&e.hp>0)) {view.group.remove(o);view.objects.delete(k);}});
       if(s.player){syncTank(view,"hero",s.player.x,s.player.y,s.player.angle,0xc5e36b,"",s.player.hp);}
       s.enemies.filter(e=>e.hp>0).forEach((e,i)=>{const o=syncTank(view,"enemy"+i,e.x,e.y,Math.atan2(s.player.y-e.y,s.player.x-e.x),e.boss?0xb83243:0xd16b58,"",e.hp);o.scale.setScalar(e.boss?1.35:1);});
+      const shotIds=new Set();
+      (s.shots||[]).forEach((b,i)=>{const id="advshot"+i;shotIds.add(id);let o=view.objects.get(id);if(!o){o=new THREE.Mesh(new THREE.SphereGeometry(.16,10,8),new THREE.MeshBasicMaterial({color:0xffdf86}));view.group.add(o);view.objects.set(id,o);}o.position.set((b.x-500)/10,.5,(b.y-310)/10);});
+      for(const [id,o] of view.objects){if(String(id).startsWith("advshot")&&!shotIds.has(id)){view.group.remove(o);view.objects.delete(id);}}
       view.renderer.render(view.scene,view.camera);return;
     }
     const s=window.__duelState;
@@ -197,12 +200,14 @@
     view.camera.position.set((cx-1000)/10,47,(cy-650)/10+42);view.camera.lookAt((cx-1000)/10,0,(cy-650)/10);
     const liveIds=new Set();
     s.players.filter(p=>p.connected&&p.lives>0).forEach(p=>{liveIds.add(p.id);syncTank(view,p.id,p.x,p.y,p.angle,p.skin==="crimson"?0xff5268:p.skin==="ice"?0x74d9ff:p.skin==="gold"?0xf3c65f:p.skin==="toxic"?0x8aff66:0xc5e36b,p.name,p.hp);});
-    view.objects.forEach((o,id)=>{if(!liveIds.has(id)&&!String(id).startsWith("crate")){view.group.remove(o);view.objects.delete(id);}});
+    const cloneIds=new Set((s.clones||[]).map(c=>"clone"+c.id));
+    view.objects.forEach((o,id)=>{if(!liveIds.has(id)&&!String(id).startsWith("crate")&&!cloneIds.has(id)){view.group.remove(o);view.objects.delete(id);}});
     (s.clones||[]).forEach((c,i)=>{const id="clone"+c.id;let o=view.objects.get(id);if(!o){o=tank(0x9e83e8);view.group.add(o);view.objects.set(id,o);}o.position.set((c.x-1000)/10,0,(c.y-650)/10);o.rotation.y=-c.angle;});
     (s.clones||[]).forEach(c=>{const id="clone"+c.id;let o=view.objects.get(id);if(!o){o=tank(0x9e83e8);view.group.add(o);view.objects.set(id,o);}o.position.set((c.x-1000)/10,0,(c.y-650)/10);o.rotation.y=-c.angle;});
     (s.crates||[]).forEach(c=>{const id="crate"+c.id;let o=view.objects.get(id);if(!o){o=new THREE.Mesh(new THREE.BoxGeometry(.95,.95,.95),mat(c.type==="medkit"?0xff5268:0xf2cf68,.4,.2));o.castShadow=true;view.group.add(o);view.objects.set(id,o);}o.position.set((c.x-1000)/10,.7,(c.y-650)/10);o.rotation.y+=.018;});
-    for(const [id,o] of view.objects){if(String(id).startsWith("bullet")){view.group.remove(o);view.objects.delete(id);}}
-    (s.bullets||[]).forEach((b,i)=>{const id="bullet"+i;const o=new THREE.Mesh(new THREE.SphereGeometry(.18,8,8),new THREE.MeshBasicMaterial({color:b.type==="rocket"?0xff7138:b.type==="electric"?0x6deaff:0xffe7a1}));view.group.add(o);view.objects.set(id,o);o.position.set((b.x-1000)/10,.55,(b.y-650)/10);});
+    const bulletIds=new Set();
+    (s.bullets||[]).forEach(b=>{const id="bullet"+b.id;bulletIds.add(id);let o=view.objects.get(id);if(!o){const color=b.type==="rocket"?0xff7138:b.type==="electric"?0x6deaff:b.type==="blackhole"?0x9d68ff:b.type==="flame"?0xff642e:0xffe7a1;o=new THREE.Mesh(new THREE.SphereGeometry(b.type==="rocket"?.27:.17,12,10),new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.65,roughness:.35}));view.group.add(o);view.objects.set(id,o);}o.position.set((b.x-1000)/10,.55,(b.y-650)/10);});
+    for(const [id,o] of view.objects){if(String(id).startsWith("bullet")&&!bulletIds.has(id)){view.group.remove(o);view.objects.delete(id);}}
     view.renderer.render(view.scene,view.camera);
   }
   window.addEventListener("resize",()=>{multi.lastW=solo.lastW=0;});
