@@ -199,7 +199,7 @@
       view.camera.lookAt(ax+Math.cos(playerHeading)*3,0,az+Math.sin(playerHeading)*3);
       view.objects.forEach((o,k)=>{if(String(k).startsWith("enemy")&&!s.enemies.some(e=>"enemy"+e.id===k&&e.hp>0)) {view.group.remove(o);view.objects.delete(k);}});
       if(s.player){syncTank(view,"hero",s.player.x,s.player.y,s.player.angle,0xc5e36b,"",s.player.hp);}
-      s.enemies.filter(e=>e.hp>0).forEach((e,i)=>{const o=syncTank(view,"enemy"+i,e.x,e.y,Math.atan2(s.player.y-e.y,s.player.x-e.x),e.boss?0xb83243:0xd16b58,"",e.hp);o.scale.setScalar(e.boss?1.35:1);});
+      s.enemies.filter(e=>e.hp>0).forEach(e=>{const o=syncTank(view,"enemy"+e.id,e.x,e.y,Math.atan2(s.player.y-e.y,s.player.x-e.x),e.boss?0xb83243:0xd16b58,"",e.hp);o.scale.setScalar(e.boss?1.35:1);});
       const shotIds=new Set();
       (s.shots||[]).forEach((b,i)=>{const id="advshot"+i;shotIds.add(id);let o=view.objects.get(id);if(!o){o=new THREE.Mesh(new THREE.SphereGeometry(.16,10,8),new THREE.MeshBasicMaterial({color:0xffdf86}));view.group.add(o);view.objects.set(id,o);}o.position.set((b.x-500)/10,.5,(b.y-310)/10);});
       for(const [id,o] of view.objects){if(String(id).startsWith("advshot")&&!shotIds.has(id)){view.group.remove(o);view.objects.delete(id);}}
@@ -254,11 +254,13 @@
       if(!gas){gas=new THREE.Mesh(new THREE.RingGeometry(.985,1,128),new THREE.MeshBasicMaterial({color:0xc45bdf,transparent:true,opacity:.26,side:THREE.DoubleSide,depthWrite:false}));gas.rotation.x=-Math.PI/2;view.group.add(gas);view.objects.set("gasRing",gas);}
       gas.position.set((s.gas.x-1000)/10,.12,(s.gas.y-650)/10);gas.scale.setScalar(s.gas.radius/10);
     }else if(gas){view.group.remove(gas);view.objects.delete("gasRing");}
+    const blackholeIds=new Set();
     (s.blackholes||[]).forEach((b,i)=>{
-      const id="blackhole"+i;let o=view.objects.get(id);
+      const id="blackhole"+i;blackholeIds.add(id);let o=view.objects.get(id);
       if(!o){o=new THREE.Group();const core=new THREE.Mesh(new THREE.SphereGeometry(.75,18,14),new THREE.MeshBasicMaterial({color:0x10051d}));o.add(core);for(let j=0;j<3;j++){const ring=makeRing(1.2+j*.34,0x9c58ff,.72-j*.12);ring.rotation.z=j*.55;o.add(ring);}view.group.add(o);view.objects.set(id,o);}
       o.position.set((b.x-1000)/10,.8,(b.y-650)/10);o.rotation.y+=.035;
     });
+    for(const [id,o] of view.objects){if(String(id).startsWith("blackhole")&&!blackholeIds.has(id)){view.group.remove(o);view.objects.delete(id);}}
     view.renderer.render(view.scene,view.camera);
   }
   window.addEventListener("resize",()=>{multi.lastW=solo.lastW=0;});
