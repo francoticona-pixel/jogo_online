@@ -66,7 +66,8 @@
     for(let i=0;i<900;i++){c.globalAlpha=.08+rnd()*.18;c.fillStyle=rnd()>.5?"#ffffff":"#071019";c.fillRect(rnd()*256,rnd()*256,2+rnd()*22,2+rnd()*12);}
     c.globalAlpha=1;return new THREE.CanvasTexture(canvas);
   }
-\n  function box(parent,x,y,z,w,h,d,material,cast=true){
+
+  function box(parent,x,y,z,w,h,d,material,cast=true){
     const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.castShadow=cast;m.receiveShadow=true;parent.add(m);return m;
   }
   function cylinder(parent,x,y,z,r1,r2,h,material,segments=12){
@@ -77,11 +78,18 @@
     while(scene.children.length>2){const o=scene.children[scene.children.length-1];scene.remove(o);}
     view.objects.clear();view.theme=themeName;
     scene.background=new THREE.Color(t.sky);scene.fog=new THREE.Fog(t.sky,95,185);
-    const groundMat=mat(t.ground,1,0);
+    const groundTexture=makeBiomeTexture(themeName);groundTexture.wrapS=groundTexture.wrapT=THREE.RepeatWrapping;groundTexture.repeat.set(worldW/22,worldH/22);groundTexture.anisotropy=8;
+    const groundMat=new THREE.MeshStandardMaterial({color:0xffffff,map:groundTexture,roughness:1,metalness:0});
     const ground=new THREE.Mesh(new THREE.PlaneGeometry(worldW,worldH),groundMat);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
     const grid=new THREE.GridHelper(Math.max(worldW,worldH),Math.round(Math.max(worldW,worldH)/8),t.accent,t.accent);grid.position.y=.025;grid.material.transparent=true;grid.material.opacity=.09;scene.add(grid);
     const wallTexture=makeWallTexture(themeName);wallTexture.wrapS=wallTexture.wrapT=THREE.RepeatWrapping;wallTexture.repeat.set(2,1);
     const wallMat=new THREE.MeshStandardMaterial({color:0xffffff,map:wallTexture,roughness:.88,metalness:.08}),edgeMat=mat(t.accent,.55,.2);
+    const perimeterMat=mat(t.wall,.72,.16);
+    const halfW=worldW/20,halfH=worldH/20;
+    box(scene,0,1.45,-halfH,worldW/10,2.9,.8,perimeterMat);
+    box(scene,0,1.45,halfH,worldW/10,2.9,.8,perimeterMat);
+    box(scene,-halfW,1.45,0,.8,2.9,worldH/10,perimeterMat);
+    box(scene,halfW,1.45,0,.8,2.9,worldH/10,perimeterMat);
     const perimeterMat=mat(t.wall,.72,.16);
     const halfW=worldW/20,halfH=worldH/20;
     box(scene,0,1.45,-halfH,worldW/10,2.9,.8,perimeterMat);
@@ -161,6 +169,9 @@
     const speed=Math.hypot(item.position.x-(item.userData.lastX??item.position.x),item.position.z-(item.userData.lastZ??item.position.z));
     if(item.userData.wheels)for(const wheel of item.userData.wheels)if(wheel)wheel.rotation.x+=speed*2.2;
     item.userData.lastX=item.position.x;item.userData.lastZ=item.position.z;
+    const speed=Math.hypot(item.position.x-(item.userData.lastX??item.position.x),item.position.z-(item.userData.lastZ??item.position.z));
+    if(item.userData.wheels)for(const wheel of item.userData.wheels)if(wheel)wheel.rotation.x+=speed*2.2;
+    item.userData.lastX=item.position.x;item.userData.lastZ=item.position.z;
     return item;
   }
   function resize(view){
@@ -195,6 +206,7 @@
     s.players.filter(p=>p.connected&&p.lives>0).forEach(p=>{liveIds.add(p.id);syncTank(view,p.id,p.x,p.y,p.angle,p.skin==="crimson"?0xff5268:p.skin==="ice"?0x74d9ff:p.skin==="gold"?0xf3c65f:p.skin==="toxic"?0x8aff66:0xc5e36b,p.name,p.hp);});
     view.objects.forEach((o,id)=>{if(!liveIds.has(id)&&!String(id).startsWith("crate")){view.group.remove(o);view.objects.delete(id);}});
     (s.clones||[]).forEach((c,i)=>{const id="clone"+c.id;let o=view.objects.get(id);if(!o){o=tank(0x9e83e8);view.group.add(o);view.objects.set(id,o);}o.position.set((c.x-1000)/10,0,(c.y-650)/10);o.rotation.y=-c.angle;});
+    (s.clones||[]).forEach(c=>{const id="clone"+c.id;let o=view.objects.get(id);if(!o){o=tank(0x9e83e8);view.group.add(o);view.objects.set(id,o);}o.position.set((c.x-1000)/10,0,(c.y-650)/10);o.rotation.y=-c.angle;});
     (s.crates||[]).forEach(c=>{const id="crate"+c.id;let o=view.objects.get(id);if(!o){o=new THREE.Mesh(new THREE.BoxGeometry(.95,.95,.95),mat(c.type==="medkit"?0xff5268:0xf2cf68,.4,.2));o.castShadow=true;view.group.add(o);view.objects.set(id,o);}o.position.set((c.x-1000)/10,.7,(c.y-650)/10);o.rotation.y+=.018;});
     for(const [id,o] of view.objects){if(String(id).startsWith("bullet")){view.group.remove(o);view.objects.delete(id);}}
     (s.bullets||[]).forEach((b,i)=>{const id="bullet"+i;const o=new THREE.Mesh(new THREE.SphereGeometry(.18,8,8),new THREE.MeshBasicMaterial({color:b.type==="rocket"?0xff7138:b.type==="electric"?0x6deaff:0xffe7a1}));view.group.add(o);view.objects.set(id,o);o.position.set((b.x-1000)/10,.55,(b.y-650)/10);});
