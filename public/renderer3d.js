@@ -106,8 +106,10 @@
     for(const x of [-.8,.8])for(const z of [-.58,.58])cylinder(g,x,1.12,z,.07,.07,.06,light,10).rotation.x=Math.PI/2;
     g.userData.turret=turret;return g;
   }
+  function makeRing(radius,color,opacity=.5){const m=new THREE.Mesh(new THREE.TorusGeometry(radius,.075,8,64),new THREE.MeshBasicMaterial({color,transparent:true,opacity,side:THREE.DoubleSide}));m.rotation.x=Math.PI/2;return m;}
+  function labelSprite(text){const cv=document.createElement("canvas");cv.width=256;cv.height=64;const x=cv.getContext("2d");x.fillStyle="rgba(7,14,20,.78)";x.beginPath();x.roundRect(4,4,248,56,12);x.fill();x.font="bold 28px Arial";x.textAlign="center";x.fillStyle="#f4f7ef";x.fillText(String(text||"OPERADOR").slice(0,16),128,42);const tex=new THREE.CanvasTexture(cv);const m=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));m.scale.set(4.4,1.1,1);return m;}
   function syncTank(view,id,x,y,angle,color,name,hp){
-    let item=view.objects.get(id);if(!item){item=tank(color);view.group.add(item);view.objects.set(id,item);}
+    let item=view.objects.get(id);if(!item){item=tank(color);item.userData.label=labelSprite(name);item.add(item.userData.label);item.userData.label.position.set(0,2.9,0);item.userData.shield=makeRing(1.8,0x58dfff,.72);item.add(item.userData.shield);item.userData.blades=new THREE.Group();for(let k=0;k<4;k++){const blade=new THREE.Mesh(new THREE.BoxGeometry(.16,.12,1.05),mat(0xb7e8ff,.3,.65));blade.rotation.y=k*Math.PI/2;item.userData.blades.add(blade);}item.userData.blades.position.y=.3;item.add(item.userData.blades);view.group.add(item);view.objects.set(id,item);}
     item.position.set((x-(view===multi?1000:500))/10,0,(y-(view===multi?650:310))/10);
     item.rotation.y=-angle;
     item.userData.turret.rotation.y=-angle-item.rotation.y;
