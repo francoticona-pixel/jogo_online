@@ -499,8 +499,8 @@ socket.on("roomInfo", info => {
 });
 socket.on("state", s => {
   state = s;
-  window.__duelState = state; window.__duelTheme = selectedTheme; window.__duelMyId = myId; window.__duelWalls = walls;
   if(s.theme && s.theme!==selectedTheme){selectedTheme=s.theme;$("mapSelect").value=selectedTheme;buildMap();}
+  window.__duelState = state; window.__duelTheme = s.theme || selectedTheme; window.__duelMyId = myId; window.__duelWalls = walls;
   $("gameStatus").textContent = s.status === "playing" ? s.players.filter(p => p.connected).length + " OPERADORES EM COMBATE" : s.status === "finished" ? "PARTIDA ENCERRADA" : "AGUARDANDO INÍCIO";
   const me = s.players.find(p => p.id === myId);
   if (me) {
@@ -562,7 +562,7 @@ setInterval(()=>{
   if(!myId||state.status!=="playing")return;
   const me=state.players.find(p=>p.id===myId);
   if(!me||!me.alive)return;
-  const worldMouse=screenToWorld(mouse.x,mouse.y);
+  const worldMouse=(window.__duel3dAim&&window.__duel3dAim(mouse.x,mouse.y))||screenToWorld(mouse.x,mouse.y);
   socket.volatile.emit("input",{
     up:!!(keys.w||keys.arrowup),down:!!(keys.s||keys.arrowdown),
     left:!!(keys.a||keys.arrowleft),right:!!(keys.d||keys.arrowright),
