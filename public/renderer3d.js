@@ -163,9 +163,6 @@
     const speed=Math.hypot(item.position.x-(item.userData.lastX??item.position.x),item.position.z-(item.userData.lastZ??item.position.z));
     if(item.userData.wheels)for(const wheel of item.userData.wheels)if(wheel)wheel.rotation.x+=speed*2.2;
     item.userData.lastX=item.position.x;item.userData.lastZ=item.position.z;
-    const speed=Math.hypot(item.position.x-(item.userData.lastX??item.position.x),item.position.z-(item.userData.lastZ??item.position.z));
-    if(item.userData.wheels)for(const wheel of item.userData.wheels)if(wheel)wheel.rotation.x+=speed*2.2;
-    item.userData.lastX=item.position.x;item.userData.lastZ=item.position.z;
     return item;
   }
   function resize(view){
