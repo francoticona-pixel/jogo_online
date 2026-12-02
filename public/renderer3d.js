@@ -1,0 +1,151 @@
+/* DUEL ARENA — 3D renderer (Three.js). Gameplay/network logic remains authoritative on server. */
+(() => {
+  const THREE = window.THREE;
+  if (!THREE) { console.error("Three.js não carregou; renderer 3D indisponível."); return; }
+  const themes = {
+    forest:{ground:0x527a3d,accent:0x9acb63,wall:0x70513a,sky:0x172b22},
+    jungle:{ground:0x285b43,accent:0x72bd55,wall:0x60462e,sky:0x10271f},
+    desert:{ground:0xc89a56,accent:0xf0d18b,wall:0x98613b,sky:0x49301f},
+    volcano:{ground:0x302b35,accent:0xff7138,wall:0x51434b,sky:0x1c1118},
+    city:{ground:0x536575,accent:0x9bb9c7,wall:0x384957,sky:0x182632},
+    tundra:{ground:0xb9d8df,accent:0xf4ffff,wall:0x6d9cac,sky:0x294354},
+    ice:{ground:0x75b8d1,accent:0xe5fbff,wall:0x4b8eaf,sky:0x183b55},
+    neon:{ground:0x29234e,accent:0x44eaff,wall:0x65418c,sky:0x100f2b}
+  };
+  const arenaCanvas=document.getElementById("arena"), advCanvas=document.getElementById("adventureCanvas");
+  function mount(source,id){
+    const host=source.parentElement, canvas=document.createElement("canvas");
+    canvas.id=id;canvas.className="three-arena";host.appendChild(canvas);
+    const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false});
+    renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.65));
+    renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace=THREE.SRGBColorSpace;
+    renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
+    const scene=new THREE.Scene();
+    const camera=new THREE.PerspectiveCamera(43,1,.1,5000);
+    camera.position.set(0,42,48);camera.lookAt(0,0,0);
+    scene.add(new THREE.HemisphereLight(0xd8edff,0x34402b,2.0));
+    const sun=new THREE.DirectionalLight(0xffedcf,3.0);sun.position.set(-35,65,28);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-75;sun.shadow.camera.right=75;sun.shadow.camera.top=75;sun.shadow.camera.bottom=-75;scene.add(sun);
+    return {source,canvas,renderer,scene,camera,sun,group:null,theme:null,objects:new Map(),lastW:0,lastH:0};
+  }
+  const multi=mount(arenaCanvas,"arena3d"), solo=mount(advCanvas,"adventure3d");
+  arenaCanvas.classList.add("legacy-2d");advCanvas.classList.add("legacy-2d");
+  const mat=(color,roughness=.82,metalness=.05)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+  function box(parent,x,y,z,w,h,d,material,cast=true){
+    const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.castShadow=cast;m.receiveShadow=true;parent.add(m);return m;
+  }
+  function cylinder(parent,x,y,z,r1,r2,h,material,segments=12){
+    const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,segments),material);m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m;
+  }
+  function buildWorld(view,themeName,worldW,worldH,walls){
+    const t=themes[themeName]||themes.forest,scene=view.scene;
+    while(scene.children.length>2){const o=scene.children[scene.children.length-1];scene.remove(o);}
+    view.objects.clear();view.theme=themeName;
+    scene.background=new THREE.Color(t.sky);scene.fog=new THREE.Fog(t.sky,95,185);
+    const groundMat=mat(t.ground,1,0);
+    const ground=new THREE.Mesh(new THREE.PlaneGeometry(worldW,worldH),groundMat);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+    const grid=new THREE.GridHelper(Math.max(worldW,worldH),Math.round(Math.max(worldW,worldH)/8),t.accent,t.accent);grid.position.y=.025;grid.material.transparent=true;grid.material.opacity=.09;scene.add(grid);
+    const wallMat=mat(t.wall,.9,.08),edgeMat=mat(t.accent,.55,.2);
+    walls.forEach((w,i)=>{
+      const x=(w.x+w.w/2-worldW/2)/10,z=(w.y+w.h/2-worldH/2)/10;
+      const width=w.w/10,depth=w.h/10,height=themeName==="forest"||themeName==="jungle"?2.9:2.1;
+      const block=box(scene,x,height/2,z,width,height,depth,wallMat);
+      const cap=box(scene,x,height+.07,z,width+.08,.14,depth+.08,edgeMat,false);
+      block.userData.wallIndex=i;cap.userData.wallIndex=i;
+      if(themeName==="forest"||themeName==="jungle"){
+        for(let n=0;n<3;n++){const crown=cylinder(scene,x+(n-1)*.45,height+1.05,z,.95,.15,1.8,mat(n%2?0x347c43:0x4c9b4b),7);crown.position.y=height+1.05;}
+      }else if(themeName==="desert"){
+        const rock= new THREE.Mesh(new THREE.DodecahedronGeometry(Math.max(width,depth)*.58,0),mat(0xb87945));rock.position.set(x,height+.5,z);rock.scale.y=.72;rock.castShadow=true;scene.add(rock);
+      }else if(themeName==="ice"||themeName==="tundra"){
+        const ice=new THREE.Mesh(new THREE.ConeGeometry(Math.max(width,depth)*.48,3.4,6),mat(0xcaf5ff,.25,.2));ice.position.set(x,height+1.6,z);ice.castShadow=true;scene.add(ice);
+      }else if(themeName==="volcano"){
+        const glow=new THREE.PointLight(0xff5428,1.1,9);glow.position.set(x,height+.2,z);scene.add(glow);
+      }
+    });
+    // Distinct biome landmarks and 3D dressing, placed away from collision blocks.
+    let seed=themeName.split("").reduce((a,c)=>a+c.charCodeAt(0),77);const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+    for(let i=0;i<42;i++){
+      const x=(rnd()-.5)*worldW/10,z=(rnd()-.5)*worldH/10;
+      if(walls.some(w=>Math.abs(x-(w.x+w.w/2-worldW/2)/10)<w.w/10+2&&Math.abs(z-(w.y+w.h/2-worldH/2)/10)<w.h/10+2))continue;
+      if(themeName==="forest"||themeName==="jungle"){
+        cylinder(scene,x,.85,z,.16,.22,1.7,mat(0x67452d),7);
+        const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(1.05+rnd()*.45,1),mat(i%3?0x347b3f:0x68a94b));crown.position.set(x,2.05,z);crown.scale.y=1.12;crown.castShadow=true;scene.add(crown);
+      }else if(themeName==="desert"){
+        const cactus=box(scene,x,.85,z,.32,1.7,.32,mat(0x4d9852));box(scene,x-.42,1.05,z,.26,.7,.28,mat(0x5ca75b));box(scene,x+.4,1.3,z,.26,.7,.28,mat(0x5ca75b));
+      }else if(themeName==="ice"||themeName==="tundra"){
+        const pine=new THREE.Mesh(new THREE.ConeGeometry(.8,2.8,6),mat(0x2f777f));pine.position.set(x,1.4,z);pine.castShadow=true;scene.add(pine);
+        if(i%9===0){const body=new THREE.Mesh(new THREE.SphereGeometry(.38,12,10),mat(0x1d3344));body.position.set(x, .45,z);body.scale.y=1.35;scene.add(body);const belly=new THREE.Mesh(new THREE.SphereGeometry(.25,10,8),mat(0xf4fbff));belly.position.set(x,.48,z+.27);scene.add(belly);}
+      }else if(themeName==="volcano"){
+        const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.7+rnd()*.65,0),mat(0x51434b));rock.position.set(x,.45,z);rock.scale.y=.65;rock.castShadow=true;scene.add(rock);
+      }else if(themeName==="city"){
+        box(scene,x,.75,z,1.1,1.5,1.1,mat(0x607787));for(let n=0;n<3;n++)box(scene,x-.28+n*.28,1.05,z+.57,.12,.18,.04,mat(0x9edce7),false);
+      }else{
+        const pillar=new THREE.Mesh(new THREE.OctahedronGeometry(.8,0),new THREE.MeshStandardMaterial({color:0x41eaff,emissive:0x167eaa,emissiveIntensity:1.3}));pillar.position.set(x,.8,z);pillar.scale.y=1.6;scene.add(pillar);
+      }
+    }
+    if(themeName==="volcano"){
+      const lavaMat=new THREE.MeshStandardMaterial({color:0xff4b24,emissive:0xe52b10,emissiveIntensity:1.4,roughness:.35});
+      for(let i=0;i<5;i++){const strip=box(scene,(i-2)*15,.06,Math.sin(i)*28,1.5,.08,worldH/10*.8,lavaMat,false);strip.rotation.y=(i%2?-.12:.12);}
+    }
+    view.group=new THREE.Group();scene.add(view.group);
+  }
+  function tank(color){
+    const g=new THREE.Group(),dark=mat(0x172029,.72,.35),paint=mat(color,.34,.48),light=mat(0xaebec2,.35,.62),rubber=mat(0x10151b);
+    for(const side of [-1,1]){
+      box(g,0,.42,side*.82,2.55,.72,.38,rubber);
+      for(let i=-2;i<=2;i++)cylinder(g,i*.42,.42,side*1.04,.24,.24,.12,light,12).rotation.x=Math.PI/2;
+      box(g,0,.62,side*1.05,2.5,.12,.1,dark);
+    }
+    box(g,0,.72,0,2.35,.65,1.35,paint);
+    box(g,-.12,1.08,0,1.55,.22,1.12,light);
+    const turret=new THREE.Group();turret.position.set(.1,1.28,0);g.add(turret);
+    cylinder(turret,0,.04,0,.68,.68,.34,paint,16);
+    box(turret,.82,.05,0,1.45,.22,.24,dark);
+    box(turret,1.45,.05,0,.28,.3,.34,light);
+    cylinder(turret,-.2,.25,0,.23,.23,.12,light,12);
+    for(const x of [-.8,.8])for(const z of [-.58,.58])cylinder(g,x,1.12,z,.07,.07,.06,light,10).rotation.x=Math.PI/2;
+    g.userData.turret=turret;return g;
+  }
+  function syncTank(view,id,x,y,angle,color,name,hp){
+    let item=view.objects.get(id);if(!item){item=tank(color);view.group.add(item);view.objects.set(id,item);}
+    item.position.set((x-(view===multi?1000:500))/10,0,(y-(view===multi?650:310))/10);
+    item.rotation.y=-angle;
+    item.userData.turret.rotation.y=-angle-item.rotation.y;
+    item.visible=true;item.userData.hp=hp;
+    return item;
+  }
+  function resize(view){
+    const r=view.source.getBoundingClientRect(),w=Math.max(1,Math.round(r.width)),h=Math.max(1,Math.round(r.height));
+    if(w!==view.lastW||h!==view.lastH){view.lastW=w;view.lastH=h;view.renderer.setSize(w,h,false);view.camera.aspect=w/h;view.camera.updateProjectionMatrix();view.canvas.style.width="100%";view.canvas.style.height="100%";}
+  }
+  function frame(){
+    requestAnimationFrame(frame);
+    const advMode=!document.getElementById("adventurePanel").classList.contains("hidden");
+    const view=advMode?solo:multi,other=advMode?multi:solo;
+    other.canvas.style.display="none";view.canvas.style.display="block";resize(view);
+    if(advMode){
+      const s=window.__adventureState;if(!s){view.renderer.render(view.scene,view.camera);return;}
+      if(view.theme!=="forest")buildWorld(view,"forest",1000,620,[]);
+      view.camera.position.set(0,34,40);view.camera.lookAt(0,0,0);
+      view.objects.forEach((o,k)=>{if(!s.enemies.some(e=>e.id===k)) {view.group.remove(o);view.objects.delete(k);}});
+      if(s.player){syncTank(view,"hero",s.player.x,s.player.y,s.player.angle,0xc5e36b,"",s.player.hp);}
+      s.enemies.filter(e=>e.hp>0).forEach((e,i)=>{const o=syncTank(view,"enemy"+i,e.x,e.y,Math.atan2(s.player.y-e.y,s.player.x-e.x),e.boss?0xb83243:0xd16b58,"",e.hp);o.scale.setScalar(e.boss?1.35:1);});
+      view.renderer.render(view.scene,view.camera);return;
+    }
+    const s=window.__duelState;
+    if(!s){view.renderer.render(view.scene,view.camera);return;}
+    const theme=window.__duelTheme||"forest";
+    if(view.theme!==theme)buildWorld(view,theme,2000,1300,window.__duelWalls||[]);
+    const me=s.players.find(p=>p.id===window.__duelMyId);
+    const cx=me?me.x:1000,cy=me?me.y:650;
+    view.camera.position.set((cx-1000)/10,47,(cy-650)/10+42);view.camera.lookAt((cx-1000)/10,0,(cy-650)/10);
+    const liveIds=new Set();
+    s.players.filter(p=>p.connected&&p.lives>0).forEach(p=>{liveIds.add(p.id);syncTank(view,p.id,p.x,p.y,p.angle,p.skin==="crimson"?0xff5268:p.skin==="ice"?0x74d9ff:p.skin==="gold"?0xf3c65f:p.skin==="toxic"?0x8aff66:0xc5e36b,p.name,p.hp);});
+    view.objects.forEach((o,id)=>{if(!liveIds.has(id)&&!String(id).startsWith("crate")){view.group.remove(o);view.objects.delete(id);}});
+    (s.crates||[]).forEach(c=>{const id="crate"+c.id;let o=view.objects.get(id);if(!o){o=new THREE.Mesh(new THREE.BoxGeometry(.95,.95,.95),mat(c.type==="medkit"?0xff5268:0xf2cf68,.4,.2));o.castShadow=true;view.group.add(o);view.objects.set(id,o);}o.position.set((c.x-1000)/10,.7,(c.y-650)/10);o.rotation.y+=.018;});
+    (s.bullets||[]).forEach((b,i)=>{const id="bullet"+i;let o=view.objects.get(id);if(!o){o=new THREE.Mesh(new THREE.SphereGeometry(.18,8,8),new THREE.MeshBasicMaterial({color:b.type==="rocket"?0xff7138:0xffe7a1}));view.group.add(o);view.objects.set(id,o);}o.position.set((b.x-1000)/10,.55,(b.y-650)/10);});
+    view.renderer.render(view.scene,view.camera);
+  }
+  window.addEventListener("resize",()=>{multi.lastW=solo.lastW=0;});
+  frame();
+})();
