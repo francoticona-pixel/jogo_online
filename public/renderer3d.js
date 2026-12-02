@@ -1,7 +1,12 @@
 /* DUEL ARENA — 3D renderer (Three.js). Gameplay/network logic remains authoritative on server. */
 (() => {
   const THREE = window.THREE;
-  if (!THREE) { console.error("Three.js não carregou; renderer 3D indisponível."); return; }
+  if (!THREE) {
+    console.error("Three.js não carregou; usando renderização 2D de segurança.");
+    document.getElementById("arena")?.classList.remove("legacy-2d");
+    document.getElementById("adventureCanvas")?.classList.remove("legacy-2d");
+    return;
+  }
   const themes = {
     forest:{ground:0x527a3d,accent:0x9acb63,wall:0x70513a,sky:0x172b22},
     jungle:{ground:0x285b43,accent:0x72bd55,wall:0x60462e,sky:0x10271f},
@@ -28,7 +33,14 @@
     const sun=new THREE.DirectionalLight(0xffedcf,3.0);sun.position.set(-35,65,28);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-75;sun.shadow.camera.right=75;sun.shadow.camera.top=75;sun.shadow.camera.bottom=-75;scene.add(sun);
     return {source,canvas,renderer,scene,camera,sun,group:null,theme:null,objects:new Map(),lastW:0,lastH:0};
   }
-  const multi=mount(arenaCanvas,"arena3d"), solo=mount(advCanvas,"adventure3d");
+  let multi,solo;
+  try { multi=mount(arenaCanvas,"arena3d");solo=mount(advCanvas,"adventure3d"); }
+  catch(error){
+    console.error("WebGL indisponível; mantendo modo de segurança 2D.",error);
+    arenaCanvas.classList.remove("legacy-2d");advCanvas.classList.remove("legacy-2d");
+    document.getElementById("arena3d")?.remove();document.getElementById("adventure3d")?.remove();
+    return;
+  }
   arenaCanvas.classList.add("legacy-2d");advCanvas.classList.add("legacy-2d");
   const mat=(color,roughness=.82,metalness=.05)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
 
@@ -204,10 +216,44 @@
     view.objects.forEach((o,id)=>{if(!liveIds.has(id)&&!String(id).startsWith("crate")&&!cloneIds.has(id)){view.group.remove(o);view.objects.delete(id);}});
     (s.clones||[]).forEach((c,i)=>{const id="clone"+c.id;let o=view.objects.get(id);if(!o){o=tank(0x9e83e8);view.group.add(o);view.objects.set(id,o);}o.position.set((c.x-1000)/10,0,(c.y-650)/10);o.rotation.y=-c.angle;});
     (s.clones||[]).forEach(c=>{const id="clone"+c.id;let o=view.objects.get(id);if(!o){o=tank(0x9e83e8);view.group.add(o);view.objects.set(id,o);}o.position.set((c.x-1000)/10,0,(c.y-650)/10);o.rotation.y=-c.angle;});
-    (s.crates||[]).forEach(c=>{const id="crate"+c.id;let o=view.objects.get(id);if(!o){o=new THREE.Mesh(new THREE.BoxGeometry(.95,.95,.95),mat(c.type==="medkit"?0xff5268:0xf2cf68,.4,.2));o.castShadow=true;view.group.add(o);view.objects.set(id,o);}o.position.set((c.x-1000)/10,.7,(c.y-650)/10);o.rotation.y+=.018;});
+    (s.crates||[]).forEach(c=>{
+      const id="crate"+c.id;let o=view.objects.get(id);
+      if(!o){
+        o=new THREE.Group();const crateColor=c.type==="medkit"?0xff5268:0xf2cf68;
+        box(o,0,0,0,.92,.92,.92,mat(crateColor,.38,.24));
+        const trim=mat(0x172029,.55,.3);
+        for(const x of [-.49,.49])box(o,x,0,0,.08,1,.98,trim);
+        if(c.type==="medkit"){
+          const white=mat(0xffffff,.35,.08),cross=mat(0xffffff,.3,.08);
+          box(o,0,.48,0,.26,.08,.72,cross);box(o,0,.48,0,.72,.08,.26,cross);
+        }else{
+          const glow=makeRing(.42,0xffe7a1,.85);glow.position.y=.52;o.add(glow);
+        }
+        o.traverse(m=>{if(m.isMesh)m.castShadow=true;});
+        view.group.add(o);view.objects.set(id,o);
+      }
+      o.position.set((c.x-1000)/10,.72,(c.y-650)/10);o.rotation.y+=.012;
+    });
     const bulletIds=new Set();
     (s.bullets||[]).forEach(b=>{const id="bullet"+b.id;bulletIds.add(id);let o=view.objects.get(id);if(!o){const color=b.type==="rocket"?0xff7138:b.type==="electric"?0x6deaff:b.type==="blackhole"?0x9d68ff:b.type==="flame"?0xff642e:0xffe7a1;o=new THREE.Mesh(new THREE.SphereGeometry(b.type==="rocket"?.27:.17,12,10),new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.65,roughness:.35}));view.group.add(o);view.objects.set(id,o);}o.position.set((b.x-1000)/10,.55,(b.y-650)/10);});
     for(const [id,o] of view.objects){if(String(id).startsWith("bullet")&&!bulletIds.has(id)){view.group.remove(o);view.objects.delete(id);}}
+    const explosionIds=new Set();
+    (s.explosions||[]).forEach((e,i)=>{
+      const id="explosion"+i;explosionIds.add(id);let o=view.objects.get(id);
+      if(!o){o=new THREE.Mesh(new THREE.TorusGeometry(1,.13,8,32),new THREE.MeshBasicMaterial({color:0xff8a3d,transparent:true,opacity:.9}));o.rotation.x=Math.PI/2;view.group.add(o);view.objects.set(id,o);}
+      o.position.set((e.x-1000)/10,.24,(e.y-650)/10);const k=Math.max(.1,1-(e.remaining||0)/520);o.scale.setScalar(Math.max(.3,(e.radius||80)/10*k));o.material.opacity=Math.max(.08,1-k);
+    });
+    for(const [id,o] of view.objects){if(String(id).startsWith("explosion")&&!explosionIds.has(id)){view.group.remove(o);view.objects.delete(id);}}
+    let gas=view.objects.get("gasRing");
+    if(s.gas){
+      if(!gas){gas=new THREE.Mesh(new THREE.RingGeometry(.985,1,128),new THREE.MeshBasicMaterial({color:0xc45bdf,transparent:true,opacity:.26,side:THREE.DoubleSide,depthWrite:false}));gas.rotation.x=-Math.PI/2;view.group.add(gas);view.objects.set("gasRing",gas);}
+      gas.position.set((s.gas.x-1000)/10,.12,(s.gas.y-650)/10);gas.scale.setScalar(s.gas.radius/10);
+    }else if(gas){view.group.remove(gas);view.objects.delete("gasRing");}
+    (s.blackholes||[]).forEach((b,i)=>{
+      const id="blackhole"+i;let o=view.objects.get(id);
+      if(!o){o=new THREE.Group();const core=new THREE.Mesh(new THREE.SphereGeometry(.75,18,14),new THREE.MeshBasicMaterial({color:0x10051d}));o.add(core);for(let j=0;j<3;j++){const ring=makeRing(1.2+j*.34,0x9c58ff,.72-j*.12);ring.rotation.z=j*.55;o.add(ring);}view.group.add(o);view.objects.set(id,o);}
+      o.position.set((b.x-1000)/10,.8,(b.y-650)/10);o.rotation.y+=.035;
+    });
     view.renderer.render(view.scene,view.camera);
   }
   window.addEventListener("resize",()=>{multi.lastW=solo.lastW=0;});
