@@ -11,6 +11,8 @@
   let save = readSave(), level = save.unlocked, active = false, ended = false, won = false;
   let player, enemies = [], shots = [], enemyShots = [], particles = [], keys = {}, mouse = {x:500,y:310}, firing = false, lastShot = 0, lastFrame = 0, raf = 0;
   const rand = (min,max) => Math.random()*(max-min)+min;
+  const coverRects = [[220,150,105,32],[675,150,105,32],[220,440,105,32],[675,440,105,32],[470,255,60,110],[90,285,45,55],[865,285,45,55]];
+  const hitsCover = (x,y,r=18) => coverRects.some(([rx,ry,w,h])=>{const nx=clamp(x,rx,rx+w),ny=clamp(y,ry,ry+h);return Math.hypot(x-nx,y-ny)<r;});
   const clamp = (v,min,max) => Math.max(min,Math.min(max,v));
   const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch(e) {} adv("advSaved").textContent = "FASE " + String(save.unlocked).padStart(2,"0"); };
   const setOverlay = (title, description, button) => { adv("advOverlayTitle").textContent=title; adv("advOverlayText").textContent=description; adv("advStart").textContent=button; adv("advOverlay").classList.remove("hidden"); };
@@ -22,7 +24,7 @@
   };
   const spawnLevel = () => {
     const count = 4 + level * 2;
-    player={x:500,y:310,hp:100,angle:0,invuln:0};
+    player={x:500,y:310,hp:100,angle:0,heading:0,invuln:0};
     enemies=[];shots=[];enemyShots=[];particles=[];
     for(let i=0;i<count;i++){
       let x,y;
@@ -55,11 +57,14 @@
   const update = dt => {
     if(!active)return;
     const step=Math.min(dt/16.67,2);
-    let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
-    let dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
-    const len=Math.hypot(dx,dy)||1;
-    player.x=clamp(player.x+dx/len*4.5*step,25,975);
-    player.y=clamp(player.y+dy/len*4.5*step,25,595);
+    const steering=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
+    const drive=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0);
+    player.heading=(player.heading||0)+steering*.062*step*(drive<0?-1:1);
+    const reverse=drive<0?-.62:1;
+    const nx=clamp(player.x+Math.cos(player.heading)*drive*4.5*step*reverse,25,975);
+    const ny=clamp(player.y+Math.sin(player.heading)*drive*4.5*step*reverse,25,595);
+    if(!hitsCover(nx,player.y))player.x=nx;
+    if(!hitsCover(player.x,ny))player.y=ny;
     player.angle=Math.atan2(mouse.y-player.y,mouse.x-player.x);
     if(firing)shoot();
     if(player.invuln>0)player.invuln-=step;
@@ -75,14 +80,14 @@
     if(alive===0)finish(true);
   };
   const draw = () => {
-    window.__adventureState = { level, player: player ? { ...player } : null, enemies: enemies.map((e,i)=>({ ...e, id:i })), shots: [...shots,...enemyShots], obstacles: [[220,150,105,32],[675,150,105,32],[220,440,105,32],[675,440,105,32],[470,255,60,110],[90,285,45,55],[865,285,45,55]], active };
+    window.__adventureState = { level, player: player ? { ...player } : null, enemies: enemies.map((e,i)=>({ ...e, id:i })), shots: [...shots,...enemyShots], obstacles: coverRects, active };
     ctx.fillStyle="#283528";ctx.fillRect(0,0,1000,620);
     ctx.strokeStyle="#354534";ctx.lineWidth=1;
     for(let x=0;x<1000;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,620);ctx.stroke();}
     for(let y=0;y<620;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(1000,y);ctx.stroke();}
     ctx.strokeStyle="#718067";ctx.setLineDash([8,10]);ctx.strokeRect(18,18,964,584);ctx.setLineDash([]);
     // Coberturas táticas
-    [[220,150,105,32],[675,150,105,32],[220,440,105,32],[675,440,105,32],[470,255,60,110],[90,285,45,55],[865,285,45,55]].forEach(([x,y,w,h])=>{ctx.fillStyle="#59604b";ctx.fillRect(x,y,w,h);ctx.fillStyle="#778064";ctx.fillRect(x,y,w,5);ctx.strokeStyle="#222b22";ctx.strokeRect(x,y,w,h);});
+    coverRects.forEach(([x,y,w,h])=>{ctx.fillStyle="#59604b";ctx.fillRect(x,y,w,h);ctx.fillStyle="#778064";ctx.fillRect(x,y,w,5);ctx.strokeStyle="#222b22";ctx.strokeRect(x,y,w,h);});
     for(const b of shots){ctx.fillStyle="#f5d77a";ctx.beginPath();ctx.arc(b.x,b.y,5,0,Math.PI*2);ctx.fill();}
     for(const b of enemyShots){ctx.fillStyle="#e46d5c";ctx.beginPath();ctx.arc(b.x,b.y,5,0,Math.PI*2);ctx.fill();}
     for(const e of enemies){if(e.hp<=0)continue;ctx.save();ctx.translate(e.x,e.y);ctx.rotate(Math.atan2(player.y-e.y,player.x-e.x));ctx.fillStyle=e.boss?"#9c3440":"#d16b58";ctx.fillRect(-16,-13,e.boss?38:30,26);ctx.fillStyle="#222a20";ctx.fillRect(0,-6,e.boss?31:23,8);ctx.restore();ctx.fillStyle="#111";ctx.fillRect(e.x-20,e.y-25,40,5);ctx.fillStyle=e.boss?"#e6a64c":"#e46d5c";ctx.fillRect(e.x-20,e.y-25,40*Math.max(0,e.hp/e.maxHp),5);if(e.boss){ctx.fillStyle="#fff";ctx.font="10px monospace";ctx.textAlign="center";ctx.fillText("ELITE",e.x,e.y-32);}}
