@@ -194,7 +194,9 @@
       if(view.theme!=="adventure")buildWorld(view,"forest",1000,620,adventureWalls);
       view.theme="adventure";
       const ax=s.player?(s.player.x-500)/10:0,az=s.player?(s.player.y-310)/10:0;
-      view.camera.position.set(ax,34,az+40);view.camera.lookAt(ax,0,az);
+      const playerHeading=s.player?.heading??s.player?.angle??0;
+      view.camera.position.set(ax-Math.cos(playerHeading)*24,23,az-Math.sin(playerHeading)*24);
+      view.camera.lookAt(ax+Math.cos(playerHeading)*3,0,az+Math.sin(playerHeading)*3);
       view.objects.forEach((o,k)=>{if(String(k).startsWith("enemy")&&!s.enemies.some(e=>"enemy"+e.id===k&&e.hp>0)) {view.group.remove(o);view.objects.delete(k);}});
       if(s.player){syncTank(view,"hero",s.player.x,s.player.y,s.player.angle,0xc5e36b,"",s.player.hp);}
       s.enemies.filter(e=>e.hp>0).forEach((e,i)=>{const o=syncTank(view,"enemy"+i,e.x,e.y,Math.atan2(s.player.y-e.y,s.player.x-e.x),e.boss?0xb83243:0xd16b58,"",e.hp);o.scale.setScalar(e.boss?1.35:1);});
@@ -209,7 +211,10 @@
     if(view.theme!==theme)buildWorld(view,theme,2000,1300,window.__duelWalls||[]);
     const me=s.players.find(p=>p.id===window.__duelMyId);
     const cx=me?me.x:1000,cy=me?me.y:650;
-    view.camera.position.set((cx-1000)/10,47,(cy-650)/10+42);view.camera.lookAt((cx-1000)/10,0,(cy-650)/10);
+    const myHeading=me?(me.heading??me.angle??0):0;
+    const cameraX=(cx-1000)/10,cameraZ=(cy-650)/10;
+    view.camera.position.set(cameraX-Math.cos(myHeading)*29,26,cameraZ-Math.sin(myHeading)*29);
+    view.camera.lookAt(cameraX+Math.cos(myHeading)*4,0,cameraZ+Math.sin(myHeading)*4);
     const liveIds=new Set();
     s.players.filter(p=>p.connected&&p.lives>0).forEach(p=>{liveIds.add(p.id);syncTank(view,p.id,p.x,p.y,p.angle,p.skin==="crimson"?0xff5268:p.skin==="ice"?0x74d9ff:p.skin==="gold"?0xf3c65f:p.skin==="toxic"?0x8aff66:0xc5e36b,p.name,p.hp,p.heading??p.angle);});
     const cloneIds=new Set((s.clones||[]).map(c=>"clone"+c.id));
