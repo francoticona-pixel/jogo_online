@@ -75,7 +75,7 @@
     if(alive===0)finish(true);
   };
   const draw = () => {
-    window.__adventureState = { level, player: player ? { ...player } : null, enemies: enemies.map((e,i)=>({ ...e, id:i })), active };
+    window.__adventureState = { level, player: player ? { ...player } : null, enemies: enemies.map((e,i)=>({ ...e, id:i })), shots: [...shots,...enemyShots], obstacles: [[220,150,105,32],[675,150,105,32],[220,440,105,32],[675,440,105,32],[470,255,60,110],[90,285,45,55],[865,285,45,55]], active };
     ctx.fillStyle="#283528";ctx.fillRect(0,0,1000,620);
     ctx.strokeStyle="#354534";ctx.lineWidth=1;
     for(let x=0;x<1000;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,620);ctx.stroke();}
