@@ -560,6 +560,19 @@ setInterval(() => {
       }
     }
 
+    // Physical separation between tank hulls in the arena plane.
+    const activeTanks=players.filter(p=>p.connected&&p.lives>0&&p.hp>0);
+    for(let i=0;i<activeTanks.length;i++){
+      for(let j=i+1;j<activeTanks.length;j++){
+        const a=activeTanks[i],b=activeTanks[j],dx=b.x-a.x,dy=b.y-a.y;
+        const distance=Math.hypot(dx,dy)||.001,minimum=34;
+        if(distance>=minimum)continue;
+        const push=(minimum-distance)*.5, nx=dx/distance,ny=dy/distance;
+        movePlayer(a,-nx*push,-ny*push,a.phaseUntil>now);
+        movePlayer(b,nx*push,ny*push,b.phaseUntil>now);
+      }
+    }
+
     for (const bullet of room.bullets) {
       if (room.timeStop && room.timeStop.endsAt > now && bullet.owner !== room.timeStop.owner) continue;
       const oldX = bullet.x;
