@@ -24,11 +24,11 @@
   };
   const spawnLevel = () => {
     const count = 4 + level * 2;
-    player={x:500,y:310,hp:100,angle:0,heading:0,invuln:0};
+    player={x:500,y:385,hp:100,angle:0,heading:0,invuln:0};
     enemies=[];shots=[];enemyShots=[];particles=[];
     for(let i=0;i<count;i++){
       let x,y;
-      do { x=rand(65,935); y=rand(65,555); } while(Math.hypot(x-500,y-310)<230);
+      do { x=rand(65,935); y=rand(65,555); } while(Math.hypot(x-500,y-385)<230 || hitsCover(x,y,22));
       const boss = level%5===0 && i===count-1;
       enemies.push({x,y,hp:boss?180:42+level*3,maxHp:boss?180:42+level*3,speed:(boss?1.05:1.25)+level*.045,fire:rand(350,1200),boss});
     }
@@ -68,11 +68,15 @@
     player.angle=Math.atan2(mouse.y-player.y,mouse.x-player.x);
     if(firing)shoot();
     if(player.invuln>0)player.invuln-=step;
-    for(const b of shots){b.x+=b.vx*step;b.y+=b.vy*step;b.life-=step;for(const e of enemies){if(e.hp>0&&Math.hypot(e.x-b.x,e.y-b.y)<(e.boss?30:20)){e.hp-=b.damage;b.life=0;for(let n=0;n<4;n++)particles.push({x:b.x,y:b.y,vx:rand(-2,2),vy:rand(-2,2),life:18});break;}}}
+    for(const b of shots){b.x+=b.vx*step;b.y+=b.vy*step;b.life-=step;if(hitsCover(b.x,b.y,3))b.life=0;for(const e of enemies){if(e.hp>0&&Math.hypot(e.x-b.x,e.y-b.y)<(e.boss?30:20)){e.hp-=b.damage;b.life=0;for(let n=0;n<4;n++)particles.push({x:b.x,y:b.y,vx:rand(-2,2),vy:rand(-2,2),life:18});break;}}}
     shots=shots.filter(b=>b.life>0&&b.x>0&&b.x<1000&&b.y>0&&b.y<620);
-    for(const b of enemyShots){b.x+=b.vx*step;b.y+=b.vy*step;b.life-=step;if(Math.hypot(player.x-b.x,player.y-b.y)<18){hitPlayer(b.damage);b.life=0;}}
+    for(const b of enemyShots){b.x+=b.vx*step;b.y+=b.vy*step;b.life-=step;if(hitsCover(b.x,b.y,3))b.life=0;if(Math.hypot(player.x-b.x,player.y-b.y)<18){hitPlayer(b.damage);b.life=0;}}
     enemyShots=enemyShots.filter(b=>b.life>0&&b.x>0&&b.x<1000&&b.y>0&&b.y<620);
-    for(const e of enemies){if(e.hp<=0)continue;const a=Math.atan2(player.y-e.y,player.x-e.x),dist=Math.hypot(player.x-e.x,player.y-e.y);if(dist>145){e.x+=Math.cos(a)*e.speed*step;e.y+=Math.sin(a)*e.speed*step;}e.fire-=dt;if(e.fire<=0&&dist<620){const sp=e.boss?5.2:4.2;enemyShots.push({x:e.x+Math.cos(a)*18,y:e.y+Math.sin(a)*18,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:160,damage:e.boss?18:11});e.fire=e.boss?620:rand(900,1500)-level*18;}if(dist<28)hitPlayer(e.boss?22:14);}
+    for(const e of enemies){if(e.hp<=0)continue;const a=Math.atan2(player.y-e.y,player.x-e.x),dist=Math.hypot(player.x-e.x,player.y-e.y);if(dist>145){
+      const nx=clamp(e.x+Math.cos(a)*e.speed*step,22,978),ny=clamp(e.y+Math.sin(a)*e.speed*step,22,598);
+      if(!hitsCover(nx,e.y,18))e.x=nx;
+      if(!hitsCover(e.x,ny,18))e.y=ny;
+    }e.fire-=dt;if(e.fire<=0&&dist<620){const sp=e.boss?5.2:4.2;enemyShots.push({x:e.x+Math.cos(a)*18,y:e.y+Math.sin(a)*18,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:160,damage:e.boss?18:11});e.fire=e.boss?620:rand(900,1500)-level*18;}if(dist<28)hitPlayer(e.boss?22:14);}
     for(const p of particles){p.x+=p.vx*step;p.y+=p.vy*step;p.life-=step;}
     particles=particles.filter(p=>p.life>0);
     const alive=enemies.filter(e=>e.hp>0).length;
