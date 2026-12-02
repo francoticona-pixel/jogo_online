@@ -127,7 +127,7 @@
       const s=window.__adventureState;if(!s){view.renderer.render(view.scene,view.camera);return;}
       if(view.theme!=="forest")buildWorld(view,"forest",1000,620,[]);
       view.camera.position.set(0,34,40);view.camera.lookAt(0,0,0);
-      view.objects.forEach((o,k)=>{if(!s.enemies.some(e=>e.id===k)) {view.group.remove(o);view.objects.delete(k);}});
+      view.objects.forEach((o,k)=>{if(String(k).startsWith("enemy")&&!s.enemies.some(e=>"enemy"+e.id===k&&e.hp>0)) {view.group.remove(o);view.objects.delete(k);}});
       if(s.player){syncTank(view,"hero",s.player.x,s.player.y,s.player.angle,0xc5e36b,"",s.player.hp);}
       s.enemies.filter(e=>e.hp>0).forEach((e,i)=>{const o=syncTank(view,"enemy"+i,e.x,e.y,Math.atan2(s.player.y-e.y,s.player.x-e.x),e.boss?0xb83243:0xd16b58,"",e.hp);o.scale.setScalar(e.boss?1.35:1);});
       view.renderer.render(view.scene,view.camera);return;
@@ -143,7 +143,8 @@
     s.players.filter(p=>p.connected&&p.lives>0).forEach(p=>{liveIds.add(p.id);syncTank(view,p.id,p.x,p.y,p.angle,p.skin==="crimson"?0xff5268:p.skin==="ice"?0x74d9ff:p.skin==="gold"?0xf3c65f:p.skin==="toxic"?0x8aff66:0xc5e36b,p.name,p.hp);});
     view.objects.forEach((o,id)=>{if(!liveIds.has(id)&&!String(id).startsWith("crate")){view.group.remove(o);view.objects.delete(id);}});
     (s.crates||[]).forEach(c=>{const id="crate"+c.id;let o=view.objects.get(id);if(!o){o=new THREE.Mesh(new THREE.BoxGeometry(.95,.95,.95),mat(c.type==="medkit"?0xff5268:0xf2cf68,.4,.2));o.castShadow=true;view.group.add(o);view.objects.set(id,o);}o.position.set((c.x-1000)/10,.7,(c.y-650)/10);o.rotation.y+=.018;});
-    (s.bullets||[]).forEach((b,i)=>{const id="bullet"+i;let o=view.objects.get(id);if(!o){o=new THREE.Mesh(new THREE.SphereGeometry(.18,8,8),new THREE.MeshBasicMaterial({color:b.type==="rocket"?0xff7138:0xffe7a1}));view.group.add(o);view.objects.set(id,o);}o.position.set((b.x-1000)/10,.55,(b.y-650)/10);});
+    for(const [id,o] of view.objects){if(String(id).startsWith("bullet")){view.group.remove(o);view.objects.delete(id);}}
+    (s.bullets||[]).forEach((b,i)=>{const id="bullet"+i;const o=new THREE.Mesh(new THREE.SphereGeometry(.18,8,8),new THREE.MeshBasicMaterial({color:b.type==="rocket"?0xff7138:b.type==="electric"?0x6deaff:0xffe7a1}));view.group.add(o);view.objects.set(id,o);o.position.set((b.x-1000)/10,.55,(b.y-650)/10);});
     view.renderer.render(view.scene,view.camera);
   }
   window.addEventListener("resize",()=>{multi.lastW=solo.lastW=0;});
